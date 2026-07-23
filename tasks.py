@@ -1,0 +1,50 @@
+"""Collection of useful commands for code management.
+
+To view a list of available commands:
+
+$ invoke --list
+"""
+
+import invoke  # type: ignore[unresolved-import]
+
+
+@invoke.task
+def install(context) -> None:
+    """Install production requirements."""
+    context.run("uv sync")
+
+
+@invoke.task
+def install_dev(context) -> None:
+    """Install development requirements."""
+    context.run("uv sync --all-extras")
+    context.run("uv run prek install")
+    context.run("uv run prek install-hooks")
+
+
+@invoke.task
+def check_style(context) -> None:
+    """Run style checks."""
+    context.run("ruff check .")
+
+
+@invoke.task
+def tests(context) -> None:
+    """Run pytest unit tests."""
+    context.run("pytest -x -s")
+
+
+@invoke.task
+def tests_coverage(context) -> None:
+    """Run pytest unit tests with coverage."""
+    context.run("pytest --cov -x --cov-report=xml")
+
+
+@invoke.task
+def release(context) -> None:
+    """Generate changelog and tag for release."""
+    context.run("git-cliff --config pyproject.toml --unreleased")
+    context.run("git-cliff --config pyproject.toml --bump -o CHANGELOG.md")
+    result = context.run("git-cliff --bumped-version")
+    x = result.stdout.splitlines()[0].lstrip("v")
+    context.run(f"bumpversion {x}")

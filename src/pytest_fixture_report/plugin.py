@@ -1,38 +1,39 @@
 import operator
 import time
 from collections import defaultdict
+from collections.abc import Generator
 
 import pytest
 
 
-def pytest_addoption(parser):
-    group = parser.getgroup('pytest-fixture-report options')
+def pytest_addoption(parser: pytest.Parser) -> None:
+    group = parser.getgroup("pytest-fixture-report options")
     group.addoption(
-        '--fixture-report',
-        action='store_true',
-        dest='fixture_report',
-        help='Enable fixture reporting.',
+        "--fixture-report",
+        action="store_true",
+        dest="fixture_report",
+        help="Enable fixture reporting.",
     )
     group.addoption(
-        '--fr-reports',
-        action='store',
-        dest='fixture_report_reports',
-        default='spent,cumul,avg,most',
-        help='Comma separated list of reports to run [spent, cumul, avg, most].',
+        "--fr-reports",
+        action="store",
+        dest="fixture_report_reports",
+        default="spent,cumul,avg,most",
+        help="Comma separated list of reports to run [spent, cumul, avg, most].",
     )
     group.addoption(
-        '--fr-slowest',
-        action='store',
-        dest='fixture_report_slowest',
+        "--fr-slowest",
+        action="store",
+        dest="fixture_report_slowest",
         default=25,
-        help='Number of slow fixtures to report on [cumul, avg].',
+        help="Number of slow fixtures to report on [cumul, avg].",
     )
     group.addoption(
-        '--fr-most',
-        action='store',
-        dest='fixture_report_most',
+        "--fr-most",
+        action="store",
+        dest="fixture_report_most",
         default=25,
-        help='Number of most called fixtures to report on [most].',
+        help="Number of most called fixtures to report on [most].",
     )
 
 
@@ -40,7 +41,7 @@ fixture_time: defaultdict[str, list[float]] = defaultdict(list)
 
 
 @pytest.hookimpl(hookwrapper=True)
-def pytest_fixture_setup(fixturedef):
+def pytest_fixture_setup(fixturedef: pytest.FixtureDef) -> Generator[None, None, None]:
     start = time.perf_counter()
     yield
     end = time.perf_counter()
@@ -48,7 +49,7 @@ def pytest_fixture_setup(fixturedef):
     fixture_time[fixturedef.argname].append(end - start)
 
 
-def pytest_terminal_summary(terminalreporter, config) -> None:
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
     enabled = config.getvalue("fixture_report")
 
     if not enabled:
@@ -59,7 +60,9 @@ def pytest_terminal_summary(terminalreporter, config) -> None:
     reports = config.getvalue("fixture_report_reports").split(",")
 
     if "spent" in reports:
-        terminalreporter.section(f"Time spent in fixtures {sum([sum(x) for x in fixture_time.values()]):.2f}s")
+        terminalreporter.section(
+            f"Time spent in fixtures {sum([sum(x) for x in fixture_time.values()]):.2f}s",
+        )
 
     if "cumul" in reports:
         # Sort fixtures on cumulative time taken:

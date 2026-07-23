@@ -1,7 +1,7 @@
 # Details
 
 `pytest-fixture-report` is a pytest plugin aimed at assisting debugging slow tests. While
-pytest provides `--durations=N`, this does not always provide enough granularity to find 
+pytest provides `--durations=N`, this does not always provide enough granularity to find
 problem areas, where they exist in test setup i.e. slow fixtures.
 
 This plugin aims to fill that gap.

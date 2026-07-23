@@ -1,0 +1,89 @@
+name: Test
+
+on:
+  push:
+    branches:
+      # Push will only build on branches that match this name
+      # Pull requests will override this, so pushes to pull requests will still build
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+
+  test-coverage:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11.x"
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v2
+
+    - name: Install dependencies
+      run: uv sync --all-extras
+
+    - name: Generate coverage report
+      run: |
+        uv run pytest --cov=src/pytest_fixture_report --cov-report=xml
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v1
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        slug: NRWLDev/pytest-fixture-report
+        file: ./coverage.xml
+        flags: unittests
+        name: codecov-umbrella
+        yml: ./codecov.yml
+        fail_ci_if_error: false
+
+  # No legacy code currently
+  # test-legacy:
+  #
+  #   runs-on: ubuntu-latest
+  #
+  #   steps:
+  #   - uses: actions/checkout@v3
+  #   - name: Set up Python 3.11
+  #     uses: actions/setup-python@v3
+  #     with:
+  #       python-version: "3.11.x"
+  #   - name: Install uv
+  #     uses: astral-sh/setup-uv@v2
+  #   - name: Install dependencies
+  #     run: uv sync --all-extras
+  #   - name: Generate coverage report
+  #     run: |
+  #       uv run pytest -m "backwards_compat"
+
+  test-python-versions:
+
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        version: ["3.12.x", "3.13.x", "3.14.x"]
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Python ${{ matrix.version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.version }}
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v2
+
+    - name: Install dependencies
+      run: uv sync --all-extras
+
+    - name: Test with pytest
+      run: |
+        uv run pytest
