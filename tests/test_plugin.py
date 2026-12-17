@@ -42,6 +42,7 @@ def test_addoption():
         ),
     ]
 
+
 def test_fixture_setup(monkeypatch):
     fixture_time = defaultdict(list)
     monkeypatch.setattr(plugin.time, "perf_counter", mock.Mock(side_effect=[2.0, 3.4]))
