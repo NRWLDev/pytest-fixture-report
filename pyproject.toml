@@ -78,7 +78,6 @@ pattern = 'version = "{version}"'
 [tool.git-cliff.bump]
 features_always_bump_minor = false
 breaking_always_bump_major = false
-initial_tag = "0.1.0"
 
 [tool.git-cliff.changelog]
 header = """
@@ -86,16 +85,16 @@ header = """
 """
 body = """
 {% if version %}\
-    ## {{ version  }} (released {{ timestamp | date(format="%Y-%m-%d") }})
+    ## {{ version  }} - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
     ## Unreleased
 {% endif %}\
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | upper_first }}
     {% for commit in commits %}
-        - {% if commit.breaking %}**Breaking:** {% endif %}\
+        - {% if commit.breaking %}**Breaking** {% endif %}\
         {{ commit.message | split(pat="\n") | first | upper_first | trim }}\
-        {%- if commit.links %} {% for link in commit.links %}[{{link.text}}]({{link.href}}) {% endfor -%}{% endif %} \
+        {%- if commit.links %}{% for link in commit.links %} [{{link.text}}]({{link.href}}){% endfor %}{% endif %} \
         [[{{ commit.id | truncate(length=7, end="") }}](https://github.com/NRWLDev/pytest-fixture-report/commit/{{ commit.id }})]\
     {% endfor %}
 {% endfor %}\n
@@ -109,18 +108,25 @@ link_parsers = [
 ]
 
 commit_preprocessors = [
-  # Remove issue numbers.
+  # Strip leading whitespace, which stops a commit parsing as conventional.
+  { pattern = '^\s+', replace = "" },
+  # Separate the subject from the body. Without a blank line git-cliff cannot parse the
+  # commit and silently drops it (wrapped subjects, bumpversion-slim release commits).
+  { pattern = '^([^\n]+)\n([^\n])', replace = "${1}\n\n${2}" },
+  # Remove pull request numbers, added by squash merges.
   { pattern = '\((\w+\s)?#([0-9]+)\)', replace = "" },
 ]
-
 commit_parsers = [
+    # Skip rules come first: the first matching parser wins.
+    { message = "^chore\\(release\\)", skip = true },
+    { message = "^chore\\(deps.*\\)", skip = true },
     { message = "^feat", group = "Features and Improvements" },
     { message = "^fix", group = "Bug fixes" },
     { message = "^doc", group = "Documentation" },
-    { message = "^refactor", group = "Miscellaneous" },
-    { message = "^style", group = "Miscellaneous" },
+    { message = "^refactor", group = "Refactor" },
+    { message = "^style", group = "Styling" },
     { message = "^test", group = "Miscellaneous" },
-    { message = "^chore", group = "Miscellaneous" },
+    { message = "^chore|^ci", group = "Miscellaneous" },
 ]
 sort_commits = "newest"
 

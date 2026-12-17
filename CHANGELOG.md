@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (released 2026-07-23)
+## v0.1.0 - 2026-07-23
 
 ### Miscellaneous
 
