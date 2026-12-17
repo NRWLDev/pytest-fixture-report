@@ -21,7 +21,7 @@ dev = [
     # style
     "ruff >= 0.14.10",
     "prek >= 0.4",
-    "ty>=0.0.21",
+    "ty >= 1.0.0",
 
     # release
     "git-cliff>=2.12.0",
@@ -123,6 +123,12 @@ commit_parsers = [
     { message = "^chore", group = "Miscellaneous" },
 ]
 sort_commits = "newest"
+
+[tool.ty.terminal]
+output-format = "concise"
+
+[tool.ty.src]
+exclude = ["tests/*"]
 
 [build-system]
 requires = ["hatchling"]
