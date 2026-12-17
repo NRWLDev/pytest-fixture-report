@@ -76,7 +76,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tasks.py" = ["ANN", "E501", "INP001"]
+"tasks.py" = ["ANN"]
 "tests/*" = ["ANN", "S101"]
 
 [tool.bumpversion]
