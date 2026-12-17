@@ -32,7 +32,7 @@ dev = [
     "pytest-random-order >= 1.2.0",
 
     # style
-    "ruff >= 0.14.10",
+    "ruff >= 0.17.7",
     "prek >= 0.4",
     "ty >= 1.0.0",
 
@@ -69,6 +69,7 @@ output-format = "concise"
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
+    "CPY",
     "E501",    # Handled by ruff format
     "FIX",  # allow TODO
     "D",
