@@ -160,3 +160,23 @@ def test_without_xdist(pytester):
 
     result.assert_outcomes(passed=4)
     assert report_lines(result, "Most called 25 fixtures") == ["often  4", "once  1"]
+
+
+def test_failed_fixture_setup_is_timed(pytester):
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def broken():
+            raise RuntimeError("setup failed")
+
+        def test_broken(broken):
+            pass
+        """,
+    )
+
+    result = pytester.runpytest("--fixture-report", "--fr-reports=most")
+
+    result.assert_outcomes(errors=1)
+    assert report_lines(result, "Most called 25 fixtures") == ["broken  1"]
