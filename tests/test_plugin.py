@@ -140,3 +140,23 @@ def test_in_process_runs_do_not_accumulate(pytester):
 
     assert report_lines(first, "Most called 25 fixtures") == ["often  4", "once  1"]
     assert report_lines(second, "Most called 25 fixtures") == ["often  4", "once  1"]
+
+
+def test_xdist_workers_report_to_controller(pytester):
+    pytester.makepyfile(TESTS)
+
+    result = pytester.runpytest("-n", "2", "--fixture-report", "--fr-reports=spent,most")
+
+    result.assert_outcomes(passed=4)
+    result.stdout.re_match_lines([r"=+ Time spent in fixture setup \d+\.\d\ds =+"])
+    assert report_lines(result, "Most called 25 fixtures") == ["often  4", "once  1"]
+
+
+def test_without_xdist(pytester):
+    pytester.makepyfile(TESTS)
+
+    # The optional xdist hook must not break sessions where pytest-xdist is not loaded.
+    result = pytester.runpytest("-p", "no:xdist", "--fixture-report", "--fr-reports=most")
+
+    result.assert_outcomes(passed=4)
+    assert report_lines(result, "Most called 25 fixtures") == ["often  4", "once  1"]

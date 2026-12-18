@@ -1,9 +1,16 @@
+from __future__ import annotations
+
 import operator
 import time
+import typing as t
 from collections import Counter, defaultdict
-from collections.abc import Generator
 
 import pytest
+
+if t.TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from xdist.workermanage import WorkerController
 
 REPORTS = ("spent", "cumul", "avg", "most")
 
@@ -11,6 +18,7 @@ REPORTS = ("spent", "cumul", "avg", "most")
 # in different modules or conftest files are timed separately.
 FixtureTimes = defaultdict[tuple[str, str], list[float]]
 fixture_times_key = pytest.StashKey[FixtureTimes]()
+WORKER_OUTPUT_KEY = "fixture_report_times"
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -67,6 +75,24 @@ def pytest_fixture_setup(fixturedef: pytest.FixtureDef, request: pytest.FixtureR
     end = time.perf_counter()
 
     request.config.stash[fixture_times_key][(fixturedef.baseid, fixturedef.argname)].append(end - start)
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    # Under pytest-xdist, fixtures run in the workers: send their timings to the controller, which reports them.
+    workeroutput = getattr(session.config, "workeroutput", None)
+    if workeroutput is not None:
+        workeroutput[WORKER_OUTPUT_KEY] = [
+            [baseid, argname, durations]
+            for (baseid, argname), durations in session.config.stash[fixture_times_key].items()
+        ]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: WorkerController) -> None:
+    """Merge a pytest-xdist worker's timings into the controller's (hook only called when pytest-xdist is installed)."""
+    fixture_times = node.config.stash[fixture_times_key]
+    for baseid, argname, durations in node.workeroutput.get(WORKER_OUTPUT_KEY, []):
+        fixture_times[(baseid, argname)].extend(durations)
 
 
 def _labels(fixture_times: FixtureTimes) -> dict[tuple[str, str], str]:

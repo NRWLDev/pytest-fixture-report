@@ -34,6 +34,10 @@ These can be configured using various flags:
 * --fr-most=N: Number of fixtures to report on in `most` report.
 * --fr-reports: Comma separated list of reports to enable, unknown report names are rejected.
 
+Runs using [pytest-xdist](https://pypi.org/project/pytest-xdist/) (`-n`) are
+supported: each worker sends its timings back, and the report covers the whole
+run.
+
 ## Output
 
 ```
