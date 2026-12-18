@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 import pytest
 
 if t.TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
     from xdist.workermanage import WorkerController
 
@@ -55,7 +55,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def _selected_reports(config: pytest.Config) -> list[str]:
-    return [report.strip() for report in config.getvalue("fixture_report_reports").split(",")]
+    return [report.strip() for report in config.getoption("fixture_report_reports").split(",")]
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -68,13 +68,18 @@ def pytest_configure(config: pytest.Config) -> None:
     config.stash[fixture_times_key] = defaultdict(list)
 
 
-@pytest.hookimpl(hookwrapper=True)
-def pytest_fixture_setup(fixturedef: pytest.FixtureDef, request: pytest.FixtureRequest) -> Generator[None, None, None]:
+@pytest.hookimpl(wrapper=True)
+def pytest_fixture_setup(
+    fixturedef: pytest.FixtureDef,
+    request: pytest.FixtureRequest,
+) -> Generator[None, object, object]:
     start = time.perf_counter()
-    yield
-    end = time.perf_counter()
-
-    request.config.stash[fixture_times_key][(fixturedef.baseid, fixturedef.argname)].append(end - start)
+    try:
+        return (yield)
+    finally:
+        # Record failed setups too, as the previous hookwrapper did.
+        end = time.perf_counter()
+        request.config.stash[fixture_times_key][(fixturedef.baseid, fixturedef.argname)].append(end - start)
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
@@ -104,52 +109,40 @@ def _labels(fixture_times: FixtureTimes) -> dict[tuple[str, str], str]:
     }
 
 
-def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
-    enabled = config.getvalue("fixture_report")
+def _report(
+    terminalreporter: pytest.TerminalReporter,
+    title: str,
+    values: Mapping[str, float],
+    limit: int,
+    value_format: str,
+) -> None:
+    """Write a report section listing the fixtures with the highest values first."""
+    terminalreporter.section(title)
+    for label, value in sorted(values.items(), key=operator.itemgetter(1), reverse=True)[:limit]:
+        terminalreporter.line(f"{label:48}{value_format.format(value)}")
 
-    if not enabled:
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
+    if not config.getoption("fixture_report"):
         return
 
-    n_slowest = config.getvalue("fixture_report_slowest")
-    n_most = config.getvalue("fixture_report_most")
+    n_slowest = config.getoption("fixture_report_slowest")
+    n_most = config.getoption("fixture_report_most")
     reports = _selected_reports(config)
     fixture_times = config.stash[fixture_times_key]
     labels = _labels(fixture_times)
 
     if "spent" in reports:
-        terminalreporter.section(
-            f"Time spent in fixture setup {sum([sum(x) for x in fixture_times.values()]):.2f}s",
-        )
+        terminalreporter.section(f"Time spent in fixture setup {sum(sum(v) for v in fixture_times.values()):.2f}s")
 
     if "cumul" in reports:
-        # Sort fixtures on cumulative time taken:
-        slowest_first = sorted(
-            {labels[k]: sum(v) for k, v in fixture_times.items()}.items(),
-            key=operator.itemgetter(1),
-            reverse=True,
-        )
-        terminalreporter.section(f"Slowest {n_slowest} fixtures (cumulative)")
-        for fixt, tottime in slowest_first[:n_slowest]:
-            terminalreporter.line(f"{fixt:48}{tottime:.2f}s")
+        cumulative = {labels[k]: sum(v) for k, v in fixture_times.items()}
+        _report(terminalreporter, f"Slowest {n_slowest} fixtures (cumulative)", cumulative, n_slowest, "{:.2f}s")
 
     if "avg" in reports:
-        # Sort fixtures on slowed single call duration:
-        slowest_first = sorted(
-            {labels[k]: sum(v) / len(v) for k, v in fixture_times.items()}.items(),
-            key=operator.itemgetter(1),
-            reverse=True,
-        )
-        terminalreporter.section(f"Slowest {n_slowest} fixtures (average)")
-        for fixt, calltime in slowest_first[:n_slowest]:
-            terminalreporter.line(f"{fixt:48}{calltime:.2f}s")
+        average = {labels[k]: sum(v) / len(v) for k, v in fixture_times.items()}
+        _report(terminalreporter, f"Slowest {n_slowest} fixtures (average)", average, n_slowest, "{:.2f}s")
 
     if "most" in reports:
-        # Sort fixtures on times called:
-        most_called_first = sorted(
-            {labels[k]: len(v) for k, v in fixture_times.items()}.items(),
-            key=operator.itemgetter(1),
-            reverse=True,
-        )
-        terminalreporter.section(f"Most called {n_most} fixtures")
-        for fixt, calltime in most_called_first[:n_most]:
-            terminalreporter.line(f"{fixt:48}{calltime}")
+        calls = {labels[k]: len(v) for k, v in fixture_times.items()}
+        _report(terminalreporter, f"Most called {n_most} fixtures", calls, n_most, "{}")
