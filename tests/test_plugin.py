@@ -64,16 +64,24 @@ def test_reports(pytester):
     assert report_lines(result, "Most called 2 fixtures") == ["often  4", "once  1"]
 
 
-def test_selected_reports(pytester):
+HEADINGS = {
+    "spent": "Time spent in fixture setup",
+    "cumul": "(cumulative)",
+    "avg": "(average)",
+    "most": "Most called 25 fixtures",
+}
+
+
+@pytest.mark.parametrize("reports", ["spent, most", "cumul,avg"])
+def test_selected_reports(pytester, reports):
     pytester.makepyfile(TESTS)
 
-    result = pytester.runpytest("--fixture-report", "--fr-reports=spent, most")
+    result = pytester.runpytest("--fixture-report", f"--fr-reports={reports}")
 
     output = result.stdout.str()
-    assert "Time spent in fixture setup" in output
-    assert "Most called 25 fixtures" in output
-    assert "(cumulative)" not in output
-    assert "(average)" not in output
+    selected = {report.strip() for report in reports.split(",")}
+    for report, heading in HEADINGS.items():
+        assert (heading in output) == (report in selected), report
 
 
 def test_same_named_fixtures_are_reported_separately(pytester):
