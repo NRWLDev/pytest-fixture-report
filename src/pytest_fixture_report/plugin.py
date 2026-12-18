@@ -1,9 +1,16 @@
 import operator
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Generator
 
 import pytest
+
+REPORTS = ("spent", "cumul", "avg", "most")
+
+# Setup durations per fixture, keyed by the fixture's defining location (baseid) and name, so fixtures sharing a name
+# in different modules or conftest files are timed separately.
+FixtureTimes = defaultdict[tuple[str, str], list[float]]
+fixture_times_key = pytest.StashKey[FixtureTimes]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -12,18 +19,19 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--fixture-report",
         action="store_true",
         dest="fixture_report",
-        help="Enable fixture reporting.",
+        help="Enable fixture setup time reporting.",
     )
     group.addoption(
         "--fr-reports",
         action="store",
         dest="fixture_report_reports",
         default="spent,cumul,avg,most",
-        help="Comma separated list of reports to run [spent, cumul, avg, most].",
+        help=f"Comma separated list of reports to run [{', '.join(REPORTS)}].",
     )
     group.addoption(
         "--fr-slowest",
         action="store",
+        type=int,
         dest="fixture_report_slowest",
         default=25,
         help="Number of slow fixtures to report on [cumul, avg].",
@@ -31,22 +39,43 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption(
         "--fr-most",
         action="store",
+        type=int,
         dest="fixture_report_most",
         default=25,
         help="Number of most called fixtures to report on [most].",
     )
 
 
-fixture_time: defaultdict[str, list[float]] = defaultdict(list)
+def _selected_reports(config: pytest.Config) -> list[str]:
+    return [report.strip() for report in config.getvalue("fixture_report_reports").split(",")]
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    unknown = sorted(set(_selected_reports(config)) - set(REPORTS))
+    if unknown:
+        msg = f"--fr-reports: unknown report(s) {', '.join(unknown)}, choose from {', '.join(REPORTS)}."
+        raise pytest.UsageError(msg)
+
+    # Stored on the config rather than the module, so in-process runs (pytest.main, pytester) start empty.
+    config.stash[fixture_times_key] = defaultdict(list)
 
 
 @pytest.hookimpl(hookwrapper=True)
-def pytest_fixture_setup(fixturedef: pytest.FixtureDef) -> Generator[None, None, None]:
+def pytest_fixture_setup(fixturedef: pytest.FixtureDef, request: pytest.FixtureRequest) -> Generator[None, None, None]:
     start = time.perf_counter()
     yield
     end = time.perf_counter()
 
-    fixture_time[fixturedef.argname].append(end - start)
+    request.config.stash[fixture_times_key][(fixturedef.baseid, fixturedef.argname)].append(end - start)
+
+
+def _labels(fixture_times: FixtureTimes) -> dict[tuple[str, str], str]:
+    """Label fixtures by name, adding the defining location only for names defined in more than one place."""
+    name_counts = Counter(argname for _, argname in fixture_times)
+    return {
+        (baseid, argname): argname if name_counts[argname] == 1 else f"{argname} ({baseid or '<root>'})"
+        for baseid, argname in fixture_times
+    }
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
@@ -55,19 +84,21 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: p
     if not enabled:
         return
 
-    n_slowest = int(config.getvalue("fixture_report_slowest"))
-    n_most = int(config.getvalue("fixture_report_most"))
-    reports = config.getvalue("fixture_report_reports").split(",")
+    n_slowest = config.getvalue("fixture_report_slowest")
+    n_most = config.getvalue("fixture_report_most")
+    reports = _selected_reports(config)
+    fixture_times = config.stash[fixture_times_key]
+    labels = _labels(fixture_times)
 
     if "spent" in reports:
         terminalreporter.section(
-            f"Time spent in fixtures {sum([sum(x) for x in fixture_time.values()]):.2f}s",
+            f"Time spent in fixture setup {sum([sum(x) for x in fixture_times.values()]):.2f}s",
         )
 
     if "cumul" in reports:
         # Sort fixtures on cumulative time taken:
         slowest_first = sorted(
-            {k: sum(v) for k, v in fixture_time.items()}.items(),
+            {labels[k]: sum(v) for k, v in fixture_times.items()}.items(),
             key=operator.itemgetter(1),
             reverse=True,
         )
@@ -78,7 +109,7 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: p
     if "avg" in reports:
         # Sort fixtures on slowed single call duration:
         slowest_first = sorted(
-            {k: sum(v) / len(v) for k, v in fixture_time.items()}.items(),
+            {labels[k]: sum(v) / len(v) for k, v in fixture_times.items()}.items(),
             key=operator.itemgetter(1),
             reverse=True,
         )
@@ -89,7 +120,7 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: p
     if "most" in reports:
         # Sort fixtures on times called:
         most_called_first = sorted(
-            {k: len(v) for k, v in fixture_time.items()}.items(),
+            {labels[k]: len(v) for k, v in fixture_times.items()}.items(),
             key=operator.itemgetter(1),
             reverse=True,
         )

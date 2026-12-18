@@ -9,3 +9,7 @@ wheels/
 # Virtual environments
 .venv
 .python-version
+
+# Coverage
+.coverage
+coverage.xml
