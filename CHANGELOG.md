@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.1.1 - 2026-12-19
+
+### Bug fixes
+
+- Report same-named fixtures separately, validate options and scope timings to the session [#11](https://github.com/NRWLDev/pytest-fixture-report/issues/11) [[09aea2d](https://github.com/NRWLDev/pytest-fixture-report/commit/09aea2d24bacb3804efa27e8907abb1ca8561ae8)]
+
+### Features and Improvements
+
+- Report fixture timings under pytest-xdist [#12](https://github.com/NRWLDev/pytest-fixture-report/issues/12) [[000193e](https://github.com/NRWLDev/pytest-fixture-report/commit/000193ece2f6234c740eb592f94051316b02c7e9)]
+
+### Miscellaneous
+
+- Exclude CHANGELOG.md from typos [[891151f](https://github.com/NRWLDev/pytest-fixture-report/commit/891151f5ce6459addc7460179433b0bd1c6e6555)]
+- Refresh uv.lock dependencies and add Dependabot [[ef7c1fa](https://github.com/NRWLDev/pytest-fixture-report/commit/ef7c1faeca7d67d81edbafa2b2b288aaeb6e8806)]
+- Bump the package version in uv.lock on release [[4e65318](https://github.com/NRWLDev/pytest-fixture-report/commit/4e65318a72bc7541bf32ddefacc167616571d872)]
+- Drop redundant ruff ignores [[2020677](https://github.com/NRWLDev/pytest-fixture-report/commit/20206777d759e0899432e9ee072ce3843e4e2195)]
+- Align ruff versions and drop preview formatting [[22e408c](https://github.com/NRWLDev/pytest-fixture-report/commit/22e408ceed471d69e6636f0237179e257245974e)]
+- Test Python 3.11 on every platform and add classifiers [[bd0ffde](https://github.com/NRWLDev/pytest-fixture-report/commit/bd0ffdeddcfbda59b362afd70d2cc3a34da5cb89)]
+- Align git-cliff configuration with the other repositories [[bb20c3d](https://github.com/NRWLDev/pytest-fixture-report/commit/bb20c3d061767275434d03e4b956ad0c17a7b72b)]
+- Move dev dependencies to a dependency group [[ed2d3b1](https://github.com/NRWLDev/pytest-fixture-report/commit/ed2d3b1e060152d990b3263b274cc8b6b1c0cc92)]
+- Upgrade ty to 1.x and use the astral ty pre-commit hook [[f04a67b](https://github.com/NRWLDev/pytest-fixture-report/commit/f04a67bd380caf3d12c750777841544045abc51c)]
+- Drop macOS from most test matrices and cancel superseded runs [[884359c](https://github.com/NRWLDev/pytest-fixture-report/commit/884359ca042764acfdcaf31a3f613c0c27596eee)]
+- Pin setup-uv to a full version tag [[7bd7cda](https://github.com/NRWLDev/pytest-fixture-report/commit/7bd7cda6e91f90598d63ac6bb7931b8721a876f8)]
+- Update GitHub Actions to current releases [[f645788](https://github.com/NRWLDev/pytest-fixture-report/commit/f64578849b510cf58d5bf5e24f5e61f07b7a364e)]
+- Use a ty ignore comment for the invoke import [[47a800c](https://github.com/NRWLDev/pytest-fixture-report/commit/47a800c4c262df4de37322622ced0fbcb7ec1779)]
+
+### Refactor
+
+- Use a new-style hook wrapper and share the report code [#13](https://github.com/NRWLDev/pytest-fixture-report/issues/13) [[7317078](https://github.com/NRWLDev/pytest-fixture-report/commit/731707860c0e1f0370c3401d0048cac3b4fa6bac)]
+
 ## v0.1.0 - 2026-07-23
 
 ### Miscellaneous

@@ -1,6 +1,6 @@
 [project]
 name = "pytest-fixture-report"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pytest plugin to provide fixture timing reports"
 readme = "README.md"
 authors = [
@@ -79,7 +79,7 @@ ignore = [
 "tests/*" = ["ANN", "S101"]
 
 [tool.bumpversion]
-current_version = "0.1.0"
+current_version = "0.1.1"
 allow_dirty = true
 allow_missing = true
 commit_extra = ["CHANGELOG.md"]
